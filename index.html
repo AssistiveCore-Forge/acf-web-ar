@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Feliz Natal! | AssistiveCore Forge</title>
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
+    #dica {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+      z-index: 10; padding: 10px 16px; border-radius: 999px;
+      background: rgba(0,0,0,.6); color: #fff; font-size: 15px; text-align: center;
+      transition: opacity .4s;
+    }
+    #dica.oculta { opacity: 0; }
+  </style>
+  <script>
+    // ===== Mensagem exibida acima do chaveiro (edite à vontade) =====
+    const MENSAGEM = {
+      titulo: "Feliz Natal!",
+      subtitulo: "e um próspero Ano Novo",
+      assinatura: "AssistiveCore Forge"
+    };
+
+    // Desenha a mensagem num canvas e usa como textura (suporta acentos e emojis)
+    AFRAME.registerComponent("mensagem-natal", {
+      init() {
+        const c = document.createElement("canvas");
+        c.width = 1024; c.height = 512;
+        const g = c.getContext("2d");
+
+        // Fundo arredondado
+        g.fillStyle = "rgba(160, 20, 30, 0.88)";
+        const r = 60, w = c.width, h = c.height;
+        g.beginPath();
+        g.moveTo(r, 0); g.arcTo(w, 0, w, h, r); g.arcTo(w, h, 0, h, r);
+        g.arcTo(0, h, 0, 0, r); g.arcTo(0, 0, w, 0, r); g.closePath(); g.fill();
+        g.lineWidth = 14; g.strokeStyle = "#f5c542"; g.stroke();
+
+        g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff";
+        g.font = "bold 100px Georgia, serif";
+        g.fillText("🎄 " + MENSAGEM.titulo + " 🎄", w / 2, 170);
+        g.font = "60px Georgia, serif";
+        g.fillText(MENSAGEM.subtitulo, w / 2, 300);
+        g.font = "italic 44px Georgia, serif";
+        g.fillStyle = "#f5c542";
+        g.fillText(MENSAGEM.assinatura, w / 2, 410);
+
+        const tex = new THREE.CanvasTexture(c);
+        this.el.addEventListener("object3dset", () => this.aplicar(tex));
+        this.el.addEventListener("materialtextureloaded", () => this.aplicar(tex));
+        this.aplicar(tex);
+        setTimeout(() => this.aplicar(tex), 0);
+      },
+      aplicar(tex) {
+        const mesh = this.el.getObject3D("mesh");
+        if (!mesh) return;
+        mesh.material.map = tex;
+        mesh.material.transparent = true;
+        mesh.material.needsUpdate = true;
+      }
+    });
+
+    // Flocos de neve simples ao redor da mensagem
+    AFRAME.registerComponent("neve", {
+      schema: { qtd: { default: 40 } },
+      init() {
+        this.flocos = [];
+        for (let i = 0; i < this.data.qtd; i++) {
+          const f = document.createElement("a-sphere");
+          f.setAttribute("radius", 0.015 + Math.random() * 0.02);
+          f.setAttribute("color", "#ffffff");
+          f.setAttribute("material", "shader: flat; opacity: 0.9; transparent: true");
+          this.reposicionar(f, true);
+          this.el.appendChild(f);
+          this.flocos.push(f);
+        }
+      },
+      reposicionar(f, inicio) {
+        f.object3D.position.set(
+          (Math.random() - 0.5) * 1.6,
+          inicio ? Math.random() * 1.2 : 1.2,
+          (Math.random() - 0.5) * 0.4
+        );
+        f.userData = { v: 0.1 + Math.random() * 0.15 };
+      },
+      tick(t, dt) {
+        if (!dt) return;
+        for (const f of this.flocos) {
+          const p = f.object3D.position;
+          p.y -= f.userData.v * dt / 1000;
+          p.x += Math.sin((t / 1000) + p.y * 5) * 0.0008;
+          if (p.y < 0) this.reposicionar(f, false);
+        }
+      }
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const alvo = document.querySelector("#alvo");
+      const dica = document.querySelector("#dica");
+      alvo.addEventListener("targetFound", () => dica.classList.add("oculta"));
+      alvo.addEventListener("targetLost", () => dica.classList.remove("oculta"));
+    });
+  </script>
+</head>
+<body>
+  <div id="dica">Aponte a câmera para o chaveiro 🔑</div>
+
+  <a-scene
+    mindar-image="imageTargetSrc: ./targets/chaveiro.mind; uiScanning: no; filterMinCF: 0.0001; filterBeta: 0.001"
+    color-space="sRGB"
+    renderer="colorManagement: true; physicallyCorrectLights: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <!-- Tudo aqui dentro aparece preso ao chaveiro. 1 unidade = largura da foto do alvo -->
+    <a-entity id="alvo" mindar-image-target="targetIndex: 0">
+      <a-entity position="0 0.75 0.1"
+        animation="property: position; to: 0 0.85 0.1; dir: alternate; loop: true; dur: 1600; easing: easeInOutSine">
+        <a-plane mensagem-natal width="1.2" height="0.6"
+          material="shader: flat; side: double; transparent: true"
+          animation="property: rotation; from: 0 -6 0; to: 0 6 0; dir: alternate; loop: true; dur: 2400; easing: easeInOutSine">
+        </a-plane>
+      </a-entity>
+      <a-entity neve position="0 0.3 0.1"></a-entity>
+    </a-entity>
+  </a-scene>
+</body>
+</html>
