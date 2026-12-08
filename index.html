@@ -14,7 +14,17 @@
       background: rgba(0,0,0,.6); color: #fff; font-size: 15px; text-align: center;
       transition: opacity .4s;
     }
+    #dica { display: none; }
     #dica.oculta { opacity: 0; }
+    #iniciar {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20;
+      padding: 18px 32px; font-size: 20px; font-weight: bold; border: 3px solid #f5c542;
+      border-radius: 999px; background: #a0141e; color: #fff;
+    }
+    #status {
+      display: none; position: fixed; left: 12px; right: 12px; top: 12px; z-index: 20;
+      padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.95); color: #222; font-size: 15px;
+    }
   </style>
   <script>
     // ===== Mensagem exibida acima do chaveiro (edite à vontade) =====
@@ -97,19 +107,56 @@
       }
     });
 
+    function status(msg) {
+      const el = document.querySelector("#status");
+      el.innerHTML = msg; el.style.display = msg ? "block" : "none";
+    }
+    window.addEventListener("error", e => status("Erro: " + (e.message || e)));
+    window.addEventListener("unhandledrejection", e => status("Erro: " + (e.reason && e.reason.message || e.reason)));
+
     document.addEventListener("DOMContentLoaded", () => {
       const alvo = document.querySelector("#alvo");
       const dica = document.querySelector("#dica");
+      const cena = document.querySelector("a-scene");
+      const botao = document.querySelector("#iniciar");
       alvo.addEventListener("targetFound", () => dica.classList.add("oculta"));
       alvo.addEventListener("targetLost", () => dica.classList.remove("oculta"));
+
+      if (!window.isSecureContext) {
+        status("A câmera só funciona em <b>https://</b>. Abra o link com https.");
+      } else if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        status("Este navegador não permite usar a câmera. Se abriu pelo WhatsApp/Instagram, toque em ⋮ e escolha <b>Abrir no navegador</b> (Chrome ou Safari).");
+      }
+
+      cena.addEventListener("arReady", () => { botao.style.display = "none"; dica.style.display = "block"; status(""); });
+      cena.addEventListener("arError", () => {
+        botao.style.display = "block";
+        status("Não consegui abrir a câmera. Verifique se você permitiu o acesso à câmera para este site nas configurações do navegador e tente de novo.");
+      });
+
+      botao.addEventListener("click", async () => {
+        status("Abrindo a câmera...");
+        try {
+          // Pede a permissão explicitamente (alguns celulares exigem um toque do usuário)
+          const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+          s.getTracks().forEach(t => t.stop());
+        } catch (e) {
+          status("Permissão da câmera negada ou indisponível (" + e.name + "). Libere a câmera para este site e toque em Abrir câmera de novo.");
+          return;
+        }
+        const iniciar = () => cena.systems["mindar-image-system"].start();
+        cena.hasLoaded ? iniciar() : cena.addEventListener("loaded", iniciar);
+      });
     });
   </script>
 </head>
 <body>
+  <button id="iniciar">🎄 Abrir câmera</button>
+  <div id="status"></div>
   <div id="dica">Aponte a câmera para o chaveiro 🔑</div>
 
   <a-scene
-    mindar-image="imageTargetSrc: ./targets/chaveiro.mind; uiScanning: no; filterMinCF: 0.0001; filterBeta: 0.001"
+    mindar-image="imageTargetSrc: ./targets/chaveiro.mind; autoStart: false; uiScanning: no; filterMinCF: 0.0001; filterBeta: 0.001"
     color-space="sRGB"
     renderer="colorManagement: true; physicallyCorrectLights: true"
     vr-mode-ui="enabled: false"
